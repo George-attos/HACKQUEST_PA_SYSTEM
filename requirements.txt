@@ -1,0 +1,27 @@
+# AI-Powered Voice Classification System Dependencies
+# ==================================================
+# Fixed for Windows compatibility issues
+
+# Core AI/ML libraries
+torch>=2.0.0                    # PyTorch for WhisperX and CUDA support
+# whisperx>=3.1.1                 # High-accuracy offline speech-to-text (install separately)
+transformers>=4.30.0            # Hugging Face transformers for DistilBERT
+datasets>=2.12.0                # Hugging Face datasets (dependency of transformers)
+
+# Audio processing
+speechrecognition>=3.10.0       # Speech recognition and microphone access
+pyaudio>=0.2.11                 # Audio I/O library (required by speechrecognition)
+
+# Additional utilities - Windows compatible versions
+numpy>=1.24.0,<2.0.0            # Numerical computing (compatible with Python 3.13)
+scipy>=1.10.0,<2.0.0            # Scientific computing (compatible with Python 3.13)
+
+# Optional: For better performance and additional features
+accelerate>=0.20.0,<1.0.0       # Hugging Face acceleration library
+tokenizers>=0.13.0,<1.0.0       # Fast tokenization (dependency of transformers)
+safetensors>=0.3.0,<1.0.0       # Safe tensor serialization (dependency of transformers)
+
+# Development and debugging (optional)
+tqdm>=4.65.0,<5.0.0             # Progress bars for model loading
+colorama>=0.4.6,<1.0.0          # Colored terminal output (optional enhancement)
+
