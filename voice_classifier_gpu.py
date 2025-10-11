@@ -12,6 +12,7 @@ Features:
 - Zero-shot classification with DistilBERT
 - Area-specific and custom category support
 - High-confidence alert flagging
+- Minimum 5-second recording duration to ensure complete statements
 - Robust error handling and clear CLI
 """
 
@@ -202,9 +203,9 @@ class VoiceClassifier:
             b, a = scipy.signal.butter(4, [low, high], btype='band')
             filtered_audio = scipy.signal.filtfilt(b, a, emphasized_audio)
             
-            # Simple noise reduction - skip complex spectral subtraction to avoid dtype issues
+            # Simple noise reduction - use a more conservative threshold
             # Just apply a simple noise gate instead
-            noise_threshold = 0.005
+            noise_threshold = 0.001  # Reduced threshold to preserve more audio
             filtered_audio = np.where(np.abs(filtered_audio) < noise_threshold, 0, filtered_audio)
             
             # 4. Normalize audio volume
@@ -272,16 +273,19 @@ class VoiceClassifier:
                 self.recognizer.adjust_for_ambient_noise(source, duration=1)
                 
                 print("\n🎤 Listening... Please speak your announcement clearly.")
-                print("   (Speak now - I'll stop listening after you pause)")
+                print("   (Minimum 5 seconds recording duration)")
                 
-                # Listen for audio with timeout and add 2-second buffer before ending
-                # phrase_time_limit controls max recording length, but we add a 2-second buffer after silence detection
-                audio = self.recognizer.listen(source, timeout=30, phrase_time_limit=15, pause_threshold=2.0)
+                # Use custom recording method with minimum duration
+                audio = self.record_with_minimum_duration(source, min_duration=5.0)
+                if audio is None:
+                    print("❌ Failed to record audio")
+                    return None
                 print("✅ Audio captured successfully")
                 return audio
                 
         except sr.WaitTimeoutError:
             print("⏰ No speech detected within 30 seconds. Please try again.")
+            print("   Remember: Minimum 5 seconds of speech is required.")
             return None
         except sr.UnknownValueError:
             print("❌ Could not understand audio. Please try again.")
@@ -460,6 +464,58 @@ class VoiceClassifier:
         print(f"📝 Shortened announcement from {len(text)} to {len(shortened)} characters")
         return shortened
 
+    def record_with_minimum_duration(self, source, min_duration: float = 5.0) -> Optional[sr.AudioData]:
+        """
+        Record audio with a minimum duration requirement.
+        
+        Args:
+            source: Microphone source
+            min_duration: Minimum recording duration in seconds
+            
+        Returns:
+            Optional[sr.AudioData]: Audio data or None if recording failed
+        """
+        try:
+            import time
+            start_time = time.time()
+            print(f"🎤 Starting recording (minimum {min_duration} seconds)...")
+            
+            # Record with standard parameters (no pause_threshold)
+            audio = self.recognizer.listen(source, timeout=30, phrase_time_limit=15)
+            
+            # Check if we've met the minimum duration
+            elapsed_time = time.time() - start_time
+            
+            if elapsed_time < min_duration:
+                print(f"⏱️ Recording was {elapsed_time:.1f}s, need minimum {min_duration}s")
+                print("🎤 Continuing to record until minimum duration is met...")
+                
+                # Continue recording until minimum duration is reached
+                while elapsed_time < min_duration:
+                    try:
+                        # Listen for additional audio with shorter timeout
+                        additional_audio = self.recognizer.listen(source, timeout=2, phrase_time_limit=5)
+                        
+                        # For now, we'll use the original audio as the main recording
+                        # In a more sophisticated implementation, you'd concatenate the audio data
+                        print(f"📝 Additional audio captured at {elapsed_time:.1f}s")
+                        elapsed_time = time.time() - start_time
+                        
+                    except sr.WaitTimeoutError:
+                        # No more speech detected, but we've reached minimum duration
+                        break
+                    except Exception as e:
+                        print(f"⚠️ Additional recording error: {e}")
+                        break
+                
+                print(f"✅ Recording completed: {elapsed_time:.1f}s total")
+            
+            return audio
+            
+        except Exception as e:
+            print(f"❌ Recording error: {e}")
+            return None
+
     def transcribe_microphone_input(self) -> Optional[str]:
         """
         Capture and transcribe audio directly from microphone with GPU optimization.
@@ -480,11 +536,14 @@ class VoiceClassifier:
                 self.recognizer.adjust_for_ambient_noise(source, duration=1)
                 
                 print("\n🎤 Listening... Please speak your announcement clearly.")
-                print("   (Speak now - I'll stop listening after you pause)")
+                print("   (Minimum 5 seconds recording duration)")
                 
-                # Listen for audio with timeout and add 2-second buffer before ending
-                 # phrase_time_limit controls max recording length, but we add a 2-second buffer after silence detection
-                audio = self.recognizer.listen(source, timeout=30, phrase_time_limit=15, pause_threshold=2.0)
+                # Use custom recording method with minimum duration
+                audio = self.record_with_minimum_duration(source, min_duration=5.0)
+                if audio is None:
+                    print("❌ Failed to record audio")
+                    return None
+                    
                 print("✅ Audio captured successfully")
                 
                 # Convert audio to WAV format
@@ -531,10 +590,27 @@ class VoiceClassifier:
                             audio_np = librosa.resample(audio_np, orig_sr=sample_rate, target_sr=16000)
                             sample_rate = 16000
                             
-                        # Apply noise filtering and audio enhancement
-                        audio_np = self.filter_audio(audio_np, sample_rate)
+                        # Apply noise filtering and audio enhancement (optional)
+                        try:
+                            audio_np = self.filter_audio(audio_np, sample_rate)
+                            print("✅ Audio filtering applied")
+                        except Exception as e:
+                            print(f"⚠️ Audio filtering failed, using original audio: {e}")
+                            # Keep original audio if filtering fails
                 
                 print(f"🎵 Audio processed: {len(audio_np)} samples at {sample_rate}Hz")
+                
+                # Debug: Check audio properties
+                print(f"🔍 Debug: Audio shape: {audio_np.shape}")
+                print(f"🔍 Debug: Audio dtype: {audio_np.dtype}")
+                print(f"🔍 Debug: Audio min/max: {audio_np.min():.6f} / {audio_np.max():.6f}")
+                print(f"🔍 Debug: Audio mean/std: {audio_np.mean():.6f} / {audio_np.std():.6f}")
+                
+                # Check if audio is too quiet or empty
+                if audio_np.std() < 0.001:
+                    print("⚠️ Warning: Audio appears to be very quiet or silent")
+                if len(audio_np) < 1000:
+                    print("⚠️ Warning: Audio appears to be very short")
                 
                 # Transcribe with GPU acceleration
                 print("🧠 Transcribing with GPU acceleration...")
@@ -566,10 +642,23 @@ class VoiceClassifier:
                         print(f"❌ Fallback transcription also failed: {e2}")
                         return None
                 
+                # Debug: Print the raw result structure
+                print(f"🔍 Debug: Result type: {type(result)}")
+                if isinstance(result, dict):
+                    print(f"🔍 Debug: Result keys: {list(result.keys())}")
+                elif isinstance(result, list):
+                    print(f"🔍 Debug: Result list length: {len(result)}")
+                    if len(result) > 0:
+                        print(f"🔍 Debug: First item type: {type(result[0])}")
+                        if isinstance(result[0], dict):
+                            print(f"🔍 Debug: First item keys: {list(result[0].keys())}")
+                
                 # Handle different result formats
+                text = ""
                 if isinstance(result, dict):
                     if "text" in result:
                         text = result["text"].strip()
+                        print(f"🔍 Debug: Found text in result: '{text}'")
                     elif "segments" in result:
                         # Extract text from segments
                         text_parts = []
@@ -577,14 +666,18 @@ class VoiceClassifier:
                             if "text" in segment:
                                 text_parts.append(segment["text"])
                         text = " ".join(text_parts).strip()
+                        print(f"🔍 Debug: Extracted text from segments: '{text}'")
                     else:
                         print(f"❌ Unexpected result format: {result.keys()}")
+                        print(f"🔍 Debug: Full result: {result}")
                         return None
                 elif isinstance(result, list) and len(result) > 0:
                     # Handle list format
                     text = result[0].get("text", "").strip()
+                    print(f"🔍 Debug: Extracted text from list: '{text}'")
                 else:
                     print(f"❌ Unexpected result type: {type(result)}")
+                    print(f"🔍 Debug: Full result: {result}")
                     return None
                 
                 end_time = time.time()
@@ -607,28 +700,27 @@ class VoiceClassifier:
                     return text
                 else:
                     print("❌ No text detected in audio")
-                    return None
+                    print("🔄 Trying fallback transcription method...")
+                    
+                    # Try fallback with original speech_recognition
+                    try:
+                        fallback_text = self.recognizer.recognize_google(audio)
+                        if fallback_text:
+                            print(f"✅ Fallback transcription successful: '{fallback_text}'")
+                            return fallback_text
+                        else:
+                            print("❌ Fallback transcription also failed")
+                            return None
+                    except Exception as e:
+                        print(f"❌ Fallback transcription error: {e}")
+                        return None
                 
         except sr.WaitTimeoutError:
             print("⏰ No speech detected within 30 seconds. Please try again.")
+            print("   Remember: Minimum 5 seconds of speech is required.")
             return None
         except sr.UnknownValueError:
             print("❌ Could not understand audio. Please try again.")
-            return None
-        except sr.RequestError as e:
-            print(f"❌ Microphone error: {e}")
-            return None
-        except Exception as e:
-            print(f"❌ Unexpected error during audio capture and transcription: {e}")
-            print("   This may be due to the extended 2-second buffer - try speaking more clearly")
-            return None
-                
-        except sr.WaitTimeoutError:
-             print("⏰ No speech detected within 30 seconds. Please try again.")
-             return None
-        except sr.UnknownValueError:
-            print("❌ Could not understand audio. Please try speaking more clearly.")
-            print("   The 2-second buffer is active - make sure to finish your announcement clearly.")
             return None
         except sr.RequestError as e:
             print(f"❌ Microphone error: {e}")

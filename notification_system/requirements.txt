@@ -1,0 +1,11 @@
+# Notification System Dependencies
+# ===============================
+
+# WebSocket server
+websockets>=11.0.0
+
+# Async support
+asyncio-mqtt>=0.13.0
+
+# Additional utilities
+python-dotenv>=1.0.0

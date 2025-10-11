@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Airport Alerts - Live Notifications</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            color: white;
+        }
+
+        .container {
+            max-width: 600px;
+            width: 90%;
+            text-align: center;
+            padding: 20px;
+        }
+
+        .header {
+            margin-bottom: 30px;
+        }
+
+        .header h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+
+        .header p {
+            font-size: 1.2rem;
+            opacity: 0.9;
+        }
+
+        .status {
+            background: rgba(255,255,255,0.1);
+            border-radius: 15px;
+            padding: 20px;
+            margin-bottom: 30px;
+            backdrop-filter: blur(10px);
+        }
+
+        .status-indicator {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            margin-right: 10px;
+            animation: pulse 2s infinite;
+        }
+
+        .status-indicator.connected {
+            background-color: #4CAF50;
+        }
+
+        .status-indicator.disconnected {
+            background-color: #f44336;
+        }
+
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.5; }
+            100% { opacity: 1; }
+        }
+
+        .alert-container {
+            background: rgba(255,255,255,0.1);
+            border-radius: 15px;
+            padding: 20px;
+            margin-bottom: 20px;
+            backdrop-filter: blur(10px);
+            border: 2px solid transparent;
+            transition: all 0.3s ease;
+        }
+
+        .alert-container.high-priority {
+            border-color: #ff4444;
+            animation: blink 1s infinite;
+        }
+
+        .alert-container.medium-priority {
+            border-color: #ffaa00;
+        }
+
+        .alert-container.low-priority {
+            border-color: #44ff44;
+        }
+
+        @keyframes blink {
+            0%, 50% { opacity: 1; }
+            51%, 100% { opacity: 0.3; }
+        }
+
+        .alert-title {
+            font-size: 1.5rem;
+            font-weight: bold;
+            margin-bottom: 10px;
+        }
+
+        .alert-message {
+            font-size: 1.1rem;
+            line-height: 1.6;
+            margin-bottom: 15px;
+        }
+
+        .alert-meta {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.9rem;
+            opacity: 0.8;
+        }
+
+        .priority-badge {
+            padding: 5px 15px;
+            border-radius: 20px;
+            font-weight: bold;
+            font-size: 0.8rem;
+        }
+
+        .priority-high {
+            background-color: #ff4444;
+            color: white;
+        }
+
+        .priority-medium {
+            background-color: #ffaa00;
+            color: black;
+        }
+
+        .priority-low {
+            background-color: #44ff44;
+            color: black;
+        }
+
+        .no-alerts {
+            text-align: center;
+            opacity: 0.7;
+            font-style: italic;
+        }
+
+        .footer {
+            margin-top: 30px;
+            font-size: 0.9rem;
+            opacity: 0.7;
+        }
+
+        .vibration-indicator {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: rgba(0,0,0,0.7);
+            color: white;
+            padding: 10px;
+            border-radius: 5px;
+            font-size: 0.8rem;
+            z-index: 1000;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🚨 Airport Alerts</h1>
+            <p>Live notification system for airport announcements</p>
+        </div>
+
+        <div class="status">
+            <div>
+                <span class="status-indicator" id="statusIndicator"></span>
+                <span id="statusText">Connecting...</span>
+            </div>
+        </div>
+
+        <div id="alertsContainer">
+            <div class="no-alerts">
+                Waiting for announcements...
+            </div>
+        </div>
+
+        <div class="footer">
+            <p>Connected to Airport Alerts Network</p>
+            <p>Real-time AI-powered classification</p>
+        </div>
+    </div>
+
+    <div class="vibration-indicator" id="vibrationIndicator" style="display: none;">
+        🔔 Notification sent
+    </div>
+
+    <script>
+        // Service Worker Registration
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('/sw.js')
+                .then(registration => {
+                    console.log('Service Worker registered:', registration);
+                })
+                .catch(error => {
+                    console.log('Service Worker registration failed:', error);
+                });
+        }
+
+        // WebSocket connection for real-time updates
+        let ws;
+        let reconnectInterval;
+
+        function connectWebSocket() {
+            try {
+                ws = new WebSocket('ws://192.168.137.1:8080');
+                
+                ws.onopen = function() {
+                    console.log('Connected to notification server');
+                    updateStatus('connected', 'Connected to Airport Alerts');
+                    clearInterval(reconnectInterval);
+                };
+
+                ws.onmessage = function(event) {
+                    const data = JSON.parse(event.data);
+                    handleNotification(data);
+                };
+
+                ws.onclose = function() {
+                    console.log('Disconnected from notification server');
+                    updateStatus('disconnected', 'Disconnected - Retrying...');
+                    
+                    // Attempt to reconnect every 5 seconds
+                    reconnectInterval = setInterval(connectWebSocket, 5000);
+                };
+
+                ws.onerror = function(error) {
+                    console.error('WebSocket error:', error);
+                    updateStatus('disconnected', 'Connection Error');
+                };
+            } catch (error) {
+                console.error('Failed to connect:', error);
+                updateStatus('disconnected', 'Connection Failed');
+            }
+        }
+
+        function updateStatus(status, text) {
+            const indicator = document.getElementById('statusIndicator');
+            const statusText = document.getElementById('statusText');
+            
+            indicator.className = `status-indicator ${status}`;
+            statusText.textContent = text;
+        }
+
+        function handleNotification(data) {
+            console.log('Received notification:', data);
+            
+            // Show vibration indicator
+            showVibrationIndicator();
+            
+            // Add alert to container
+            addAlert(data);
+            
+            // Trigger haptic feedback based on priority
+            triggerHapticFeedback(data.priority);
+            
+            // Show browser notification
+            showBrowserNotification(data);
+        }
+
+        function addAlert(data) {
+            const container = document.getElementById('alertsContainer');
+            
+            // Remove "no alerts" message if present
+            const noAlerts = container.querySelector('.no-alerts');
+            if (noAlerts) {
+                noAlerts.remove();
+            }
+            
+            const alertDiv = document.createElement('div');
+            alertDiv.className = `alert-container ${data.priority}-priority`;
+            
+            const priorityClass = `priority-${data.priority}`;
+            const priorityText = data.priority.charAt(0).toUpperCase() + data.priority.slice(1);
+            
+            alertDiv.innerHTML = `
+                <div class="alert-title">${data.title}</div>
+                <div class="alert-message">${data.message}</div>
+                <div class="alert-meta">
+                    <span>${new Date().toLocaleTimeString()}</span>
+                    <span class="priority-badge ${priorityClass}">${priorityText} Priority</span>
+                </div>
+            `;
+            
+            // Insert at the top
+            container.insertBefore(alertDiv, container.firstChild);
+            
+            // Remove old alerts (keep only last 5)
+            const alerts = container.querySelectorAll('.alert-container');
+            if (alerts.length > 5) {
+                alerts[alerts.length - 1].remove();
+            }
+        }
+
+        function triggerHapticFeedback(priority) {
+            if (!navigator.vibrate) return;
+            
+            let pattern;
+            switch (priority) {
+                case 'high':
+                    // Strong vibration pattern for high priority
+                    pattern = [300, 150, 300, 150, 300, 150, 300];
+                    break;
+                case 'medium':
+                    // Medium vibration pattern
+                    pattern = [200, 100, 200, 100, 200];
+                    break;
+                case 'low':
+                    // Light vibration pattern
+                    pattern = [100, 50, 100];
+                    break;
+                default:
+                    pattern = [200];
+            }
+            
+            navigator.vibrate(pattern);
+        }
+
+        function showBrowserNotification(data) {
+            if (!('Notification' in window)) return;
+            
+            if (Notification.permission === 'granted') {
+                const notification = new Notification(data.title, {
+                    body: data.message,
+                    icon: '/icon.png',
+                    badge: '/badge.png',
+                    vibrate: data.priority === 'high' ? [300, 150, 300] : [200, 100, 200],
+                    requireInteraction: data.priority === 'high',
+                    tag: 'airport-alert'
+                });
+                
+                notification.onclick = function() {
+                    window.focus();
+                    notification.close();
+                };
+            }
+        }
+
+        function showVibrationIndicator() {
+            const indicator = document.getElementById('vibrationIndicator');
+            indicator.style.display = 'block';
+            setTimeout(() => {
+                indicator.style.display = 'none';
+            }, 2000);
+        }
+
+        // Request notification permission
+        if ('Notification' in window && Notification.permission === 'default') {
+            Notification.requestPermission();
+        }
+
+        // Connect to WebSocket
+        connectWebSocket();
+
+        // Handle page visibility changes
+        document.addEventListener('visibilitychange', function() {
+            if (document.hidden) {
+                // Page is hidden, notifications will be handled by service worker
+            } else {
+                // Page is visible, focus on WebSocket
+                if (ws && ws.readyState === WebSocket.OPEN) {
+                    ws.send(JSON.stringify({type: 'ping'}));
+                }
+            }
+        });
+    </script>
+</body>
+</html>
