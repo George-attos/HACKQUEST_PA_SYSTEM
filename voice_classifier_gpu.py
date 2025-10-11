@@ -28,6 +28,9 @@ import subprocess
 import time
 import numpy as np
 from typing import List, Dict, Optional, Tuple
+import re
+import librosa
+import scipy.signal
 
 
 class VoiceClassifier:
@@ -45,6 +48,14 @@ class VoiceClassifier:
         self.tokenizer = None
         self.classifier_model = None
         self.scaler = amp.GradScaler() if self.device == "cuda" else None
+        
+        # Critical keywords that indicate important information
+        self.critical_keywords = [
+            "emergency", "evacuation", "alert", "warning", "danger", "caution",
+            "security", "safety", "immediately", "attention", "urgent", "critical",
+            "fire", "medical", "police", "accident", "delay", "cancelled", "gate change",
+            "platform change", "hazard", "threat", "lockdown", "shelter"
+        ]
 
         # Enable GPU optimization for PyTorch
         if self.device == "cuda":
@@ -80,8 +91,13 @@ class VoiceClassifier:
         """
         try:
             print("\n📥 Loading WhisperX model (GPU optimized)...")
-            compute_type = "float16" if self.device == "cuda" else "float32"
-            self.model = whisperx.load_model("large-v2", device=self.device, compute_type=compute_type)
+            # Always use float32 to avoid mixed precision issues with WhisperX
+            compute_type = "float32"
+            # First load on CPU to avoid CUDA memory issues
+            self.model = whisperx.load_model("large-v2", device="cpu", compute_type=compute_type)
+            # Then move to GPU if available
+            if self.device == "cuda":
+                self.model = self.model.to(self.device)
             print("✅ WhisperX model loaded successfully")
             
             # Initialize speech recognizer for microphone input
@@ -158,6 +174,59 @@ class VoiceClassifier:
         print(f"\n🎯 Final categories: {categories}")
         return area, categories
     
+    def filter_audio(self, audio_np: np.ndarray, sample_rate: int) -> np.ndarray:
+        """
+        Apply noise reduction and audio enhancement to improve transcription accuracy.
+        
+        Args:
+            audio_np: Audio data as numpy array
+            sample_rate: Sample rate of the audio
+            
+        Returns:
+            np.ndarray: Filtered audio data
+        """
+        try:
+            print("🔊 Applying audio filtering to improve clarity...")
+            
+            # Ensure audio is float32 for consistent processing
+            audio_np = audio_np.astype(np.float32)
+            
+            # 1. Apply pre-emphasis filter to boost high frequencies
+            pre_emphasis = 0.97
+            emphasized_audio = np.append(audio_np[0], audio_np[1:] - pre_emphasis * audio_np[:-1])
+            
+            # 2. Apply bandpass filter to focus on speech frequencies (300-3400 Hz)
+            nyquist = 0.5 * sample_rate
+            low = 300 / nyquist
+            high = 3400 / nyquist
+            b, a = scipy.signal.butter(4, [low, high], btype='band')
+            filtered_audio = scipy.signal.filtfilt(b, a, emphasized_audio)
+            
+            # Simple noise reduction - skip complex spectral subtraction to avoid dtype issues
+            # Just apply a simple noise gate instead
+            noise_threshold = 0.005
+            filtered_audio = np.where(np.abs(filtered_audio) < noise_threshold, 0, filtered_audio)
+            
+            # 4. Normalize audio volume
+            enhanced_audio = librosa.util.normalize(filtered_audio)
+            
+            # Ensure the output is float32 for WhisperX
+            enhanced_audio = enhanced_audio.astype(np.float32)
+            
+            # Check for NaN or Inf values that could cause GPU errors
+            if np.isnan(enhanced_audio).any() or np.isinf(enhanced_audio).any():
+                print("⚠️ Warning: NaN or Inf values detected in filtered audio, using original audio")
+                return audio_np.astype(np.float32)
+            
+            print("✅ Audio filtering completed successfully")
+            return enhanced_audio
+            
+        except Exception as e:
+            print(f"⚠️ Error during audio filtering: {e}")
+            print("⚠️ Continuing with original audio...")
+            # Ensure the output is float32 even in case of error
+            return audio_np.astype(np.float32)
+    
     def save_temp_audio(self, audio_data: bytes, format: str = "wav") -> Optional[str]:
         """
         Save recorded audio data to a temporary file.
@@ -205,8 +274,9 @@ class VoiceClassifier:
                 print("\n🎤 Listening... Please speak your announcement clearly.")
                 print("   (Speak now - I'll stop listening after you pause)")
                 
-                # Listen for audio with timeout
-                audio = self.recognizer.listen(source, timeout=30, phrase_time_limit=15)
+                # Listen for audio with timeout and add 2-second buffer before ending
+                # phrase_time_limit controls max recording length, but we add a 2-second buffer after silence detection
+                audio = self.recognizer.listen(source, timeout=30, phrase_time_limit=15, pause_threshold=2.0)
                 print("✅ Audio captured successfully")
                 return audio
                 
@@ -343,6 +413,53 @@ class VoiceClassifier:
             # Display results
             self.display_results(results)
     
+    def shorten_announcement(self, text: str) -> str:
+        """
+        Shorten announcements while preserving critical information.
+        
+        Args:
+            text: The original transcribed text
+            
+        Returns:
+            str: Shortened text with critical information preserved
+        """
+        # Check if text contains any critical keywords
+        contains_critical = any(keyword.lower() in text.lower() for keyword in self.critical_keywords)
+        
+        # If text contains critical keywords, preserve it
+        if contains_critical:
+            print("⚠️ Critical information detected - preserving full announcement")
+            return text
+            
+        # If text is already short, return as is
+        if len(text.split()) < 30:
+            return text
+            
+        # Remove common filler phrases
+        filler_phrases = [
+            "ladies and gentlemen", "attention please", "your attention please",
+            "this is an announcement", "we would like to", "we are pleased to",
+            "we regret to inform you", "please note that", "we wish to inform you",
+            "for your information", "thank you for your attention", "thank you for your patience",
+            "we apologize for any inconvenience", "please be advised that"
+        ]
+        
+        shortened = text
+        for phrase in filler_phrases:
+            shortened = re.sub(r'(?i)' + re.escape(phrase), '', shortened)
+        
+        # Remove redundant information
+        shortened = re.sub(r'(?i)once again,?\s', '', shortened)
+        shortened = re.sub(r'(?i)I repeat,?\s', '', shortened)
+        
+        # Clean up extra spaces and punctuation
+        shortened = re.sub(r'\s+', ' ', shortened)
+        shortened = re.sub(r'\s+([.,;:!?])', r'\1', shortened)
+        shortened = shortened.strip()
+        
+        print(f"📝 Shortened announcement from {len(text)} to {len(shortened)} characters")
+        return shortened
+
     def transcribe_microphone_input(self) -> Optional[str]:
         """
         Capture and transcribe audio directly from microphone with GPU optimization.
@@ -353,6 +470,11 @@ class VoiceClassifier:
         try:
             print("\n🎤 Preparing microphone for direct transcription...")
             
+            # Check if recognizer is properly initialized
+            if self.recognizer is None:
+                print("❌ Speech recognizer not initialized. Initializing now...")
+                self.recognizer = sr.Recognizer()
+            
             with sr.Microphone() as source:
                 print("🔧 Adjusting for ambient noise...")
                 self.recognizer.adjust_for_ambient_noise(source, duration=1)
@@ -360,8 +482,9 @@ class VoiceClassifier:
                 print("\n🎤 Listening... Please speak your announcement clearly.")
                 print("   (Speak now - I'll stop listening after you pause)")
                 
-                # Listen for audio with timeout
-                audio = self.recognizer.listen(source, timeout=30, phrase_time_limit=15)
+                # Listen for audio with timeout and add 2-second buffer before ending
+                 # phrase_time_limit controls max recording length, but we add a 2-second buffer after silence detection
+                audio = self.recognizer.listen(source, timeout=30, phrase_time_limit=15, pause_threshold=2.0)
                 print("✅ Audio captured successfully")
                 
                 # Convert audio to WAV format
@@ -405,19 +528,43 @@ class VoiceClassifier:
                         # Resample to 16kHz if needed
                         if sample_rate != 16000:
                             print(f"🔄 Resampling from {sample_rate}Hz to 16000Hz...")
-                            import librosa
                             audio_np = librosa.resample(audio_np, orig_sr=sample_rate, target_sr=16000)
                             sample_rate = 16000
+                            
+                        # Apply noise filtering and audio enhancement
+                        audio_np = self.filter_audio(audio_np, sample_rate)
                 
                 print(f"🎵 Audio processed: {len(audio_np)} samples at {sample_rate}Hz")
                 
                 # Transcribe with GPU acceleration
                 print("🧠 Transcribing with GPU acceleration...")
-                if self.device == "cuda":
-                    with torch.cuda.amp.autocast():
-                        result = self.model.transcribe(audio_np)
-                else:
+                try:
+                    # Ensure audio is float32 numpy array (WhisperX expects numpy, not tensor)
+                    audio_np = audio_np.astype(np.float32)
+                    
+                    # Check for NaN or Inf values that could cause GPU errors
+                    if np.isnan(audio_np).any() or np.isinf(audio_np).any():
+                        print("⚠️ Warning: NaN or Inf values detected in audio, cleaning up...")
+                        audio_np = np.nan_to_num(audio_np, nan=0.0, posinf=1.0, neginf=-1.0)
+                    
+                    # Move model to correct device if needed
+                    if self.device == "cuda" and next(self.model.parameters()).device.type != "cuda":
+                        self.model = self.model.to("cuda")
+                    
+                    # Transcribe directly with the model
                     result = self.model.transcribe(audio_np)
+                    
+                except Exception as e:
+                    print(f"❌ Transcription error: {e}")
+                    print("Trying CPU fallback method...")
+                    try:
+                        # Force CPU transcription as fallback
+                        print("Loading CPU-only model for fallback...")
+                        temp_model = whisperx.load_model("base", "cpu", compute_type="float32")
+                        result = temp_model.transcribe(audio_np)
+                    except Exception as e2:
+                        print(f"❌ Fallback transcription also failed: {e2}")
+                        return None
                 
                 # Handle different result formats
                 if isinstance(result, dict):
@@ -445,6 +592,18 @@ class VoiceClassifier:
                 
                 if text:
                     print(f"✅ Transcription successful in {processing_time:.2f} seconds")
+                    
+                    # Shorten the announcement if needed
+                    original_text = text
+                    shortened_text = self.shorten_announcement(text)
+                    
+                    if original_text != shortened_text:
+                        print("\n📝 Original announcement:")
+                        print(f"   {original_text}")
+                        print("\n📝 Shortened announcement:")
+                        print(f"   {shortened_text}")
+                        return shortened_text
+                    
                     return text
                 else:
                     print("❌ No text detected in audio")
@@ -461,6 +620,22 @@ class VoiceClassifier:
             return None
         except Exception as e:
             print(f"❌ Unexpected error during audio capture and transcription: {e}")
+            print("   This may be due to the extended 2-second buffer - try speaking more clearly")
+            return None
+                
+        except sr.WaitTimeoutError:
+             print("⏰ No speech detected within 30 seconds. Please try again.")
+             return None
+        except sr.UnknownValueError:
+            print("❌ Could not understand audio. Please try speaking more clearly.")
+            print("   The 2-second buffer is active - make sure to finish your announcement clearly.")
+            return None
+        except sr.RequestError as e:
+            print(f"❌ Microphone error: {e}")
+            return None
+        except Exception as e:
+            print(f"❌ Unexpected error during audio capture and transcription: {e}")
+            print("   This may be due to the extended 2-second buffer - try speaking more clearly")
             return None
     
     def run(self):
