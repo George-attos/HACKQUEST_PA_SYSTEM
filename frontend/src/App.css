@@ -168,6 +168,30 @@ input:focus, textarea:focus, select:focus {
   animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
 }
 
+/* Tab Styling Enhancements */
+[role="tablist"] {
+  background: rgba(30, 41, 59, 0.6) !important;
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  padding: 0.5rem;
+}
+
+[role="tab"] {
+  color: #cbd5e1 !important;
+  font-weight: 500;
+  transition: all 0.2s ease;
+}
+
+[role="tab"]:hover {
+  color: #f8fafc !important;
+  background: rgba(148, 163, 184, 0.1);
+}
+
+[role="tab"][data-state="active"] {
+  background: rgba(16, 185, 129, 0.15) !important;
+  color: #ffffff !important;
+  border: 1px solid rgba(16, 185, 129, 0.3);
+}
+
 /* Mobile Responsiveness */
 @media (max-width: 768px) {
   .hero-section {
