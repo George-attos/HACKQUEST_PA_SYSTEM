@@ -290,16 +290,16 @@ const Dashboard = () => {
               {/* Audio Upload */}
               <Card className="glass-card">
                 <CardHeader>
-                  <CardTitle className="flex items-center gap-2" data-testid="upload-audio-title">
+                  <CardTitle className="flex items-center gap-2 text-white" data-testid="upload-audio-title">
                     <Volume2 className="w-5 h-5" />
                     Upload Audio
                   </CardTitle>
-                  <CardDescription data-testid="upload-audio-description">
+                  <CardDescription className="text-slate-400" data-testid="upload-audio-description">
                     Upload a PA announcement audio file for transcription
                   </CardDescription>
                 </CardHeader>
                 <CardContent>
-                  <div className="border-2 border-dashed border-gray-600 rounded-lg p-8 text-center hover:border-blue-400 transition-colors">
+                  <div className="border-2 border-dashed border-slate-600 rounded-lg p-8 text-center hover:border-emerald-400 transition-colors">
                     <input
                       type="file"
                       accept="audio/*"
@@ -310,11 +310,11 @@ const Dashboard = () => {
                       disabled={isUploading}
                     />
                     <label htmlFor="audio-upload" className="cursor-pointer" data-testid="upload-label">
-                      <Upload className="w-12 h-12 mx-auto mb-4 text-blue-400" />
-                      <p className="text-lg mb-2">
+                      <Upload className="w-12 h-12 mx-auto mb-4 text-emerald-400" />
+                      <p className="text-lg mb-2 text-slate-100">
                         {isUploading ? "Transcribing..." : "Click to upload audio file"}
                       </p>
-                      <p className="text-sm text-gray-400">Supports: MP3, WAV, M4A, WEBM</p>
+                      <p className="text-sm text-slate-400">Supports: MP3, WAV, M4A, WEBM</p>
                     </label>
                   </div>
                 </CardContent>
@@ -323,11 +323,11 @@ const Dashboard = () => {
               {/* Text Input */}
               <Card className="glass-card">
                 <CardHeader>
-                  <CardTitle className="flex items-center gap-2" data-testid="text-input-title">
+                  <CardTitle className="flex items-center gap-2 text-white" data-testid="text-input-title">
                     <Bell className="w-5 h-5" />
                     Text Announcement
                   </CardTitle>
-                  <CardDescription data-testid="text-input-description">
+                  <CardDescription className="text-slate-400" data-testid="text-input-description">
                     Create an announcement from text
                   </CardDescription>
                 </CardHeader>
@@ -336,12 +336,12 @@ const Dashboard = () => {
                     value={textInput}
                     onChange={(e) => setTextInput(e.target.value)}
                     placeholder="Enter announcement text..."
-                    className="w-full h-32 px-4 py-3 bg-gray-800 border border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none"
+                    className="w-full h-32 px-4 py-3 bg-slate-800/50 border border-slate-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 resize-none text-slate-100 placeholder-slate-400"
                     data-testid="text-announcement-input"
                   />
                   <Button
                     onClick={handleTextSubmit}
-                    className="w-full mt-4"
+                    className="w-full mt-4 bg-emerald-600 hover:bg-emerald-700"
                     disabled={!textInput.trim()}
                     data-testid="submit-text-announcement-btn"
                   >
