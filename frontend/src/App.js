@@ -199,12 +199,12 @@ const Dashboard = () => {
       <div className="hero-section">
         <div className="hero-content">
           <div className="flex items-center gap-3 mb-4">
-            <Radio className="w-12 h-12 text-blue-400" data-testid="hero-icon" />
-            <h1 className="text-5xl sm:text-6xl lg:text-7xl font-bold" data-testid="main-heading">
+            <Radio className="w-12 h-12 text-emerald-400" data-testid="hero-icon" />
+            <h1 className="text-5xl sm:text-6xl lg:text-7xl font-bold text-white" data-testid="main-heading">
               Silent Communicator
             </h1>
           </div>
-          <p className="text-lg sm:text-xl text-gray-300 max-w-2xl" data-testid="hero-description">
+          <p className="text-lg sm:text-xl text-slate-200 max-w-2xl" data-testid="hero-description">
             AI-powered real-time transcription and intelligent alerts for public announcements
           </p>
         </div>
