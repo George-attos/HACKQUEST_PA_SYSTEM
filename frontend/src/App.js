@@ -359,17 +359,17 @@ const Dashboard = () => {
                 {/* Notification Modes */}
                 <Card className="glass-card">
                   <CardHeader>
-                    <CardTitle className="flex items-center gap-2" data-testid="notification-modes-title">
+                    <CardTitle className="flex items-center gap-2 text-white" data-testid="notification-modes-title">
                       <Smartphone className="w-5 h-5" />
                       Notification Modes
                     </CardTitle>
-                    <CardDescription data-testid="notification-modes-description">
+                    <CardDescription className="text-slate-400" data-testid="notification-modes-description">
                       Choose how you want to receive alerts
                     </CardDescription>
                   </CardHeader>
                   <CardContent className="space-y-4">
                     <div className="flex items-center justify-between" data-testid="visual-mode-toggle">
-                      <Label htmlFor="visual">Visual (Popup)</Label>
+                      <Label htmlFor="visual" className="text-slate-200">Visual (Popup)</Label>
                       <Switch
                         id="visual"
                         checked={preferences.notification_mode.includes("visual")}
@@ -378,7 +378,7 @@ const Dashboard = () => {
                       />
                     </div>
                     <div className="flex items-center justify-between" data-testid="haptic-mode-toggle">
-                      <Label htmlFor="haptic">Haptic (Vibration)</Label>
+                      <Label htmlFor="haptic" className="text-slate-200">Haptic (Vibration)</Label>
                       <Switch
                         id="haptic"
                         checked={preferences.notification_mode.includes("haptic")}
@@ -387,7 +387,7 @@ const Dashboard = () => {
                       />
                     </div>
                     <div className="flex items-center justify-between" data-testid="voice-mode-toggle">
-                      <Label htmlFor="voice">Voice (Audio)</Label>
+                      <Label htmlFor="voice" className="text-slate-200">Voice (Audio)</Label>
                       <Switch
                         id="voice"
                         checked={preferences.notification_mode.includes("voice")}
@@ -401,15 +401,15 @@ const Dashboard = () => {
                 {/* Categories */}
                 <Card className="glass-card">
                   <CardHeader>
-                    <CardTitle data-testid="categories-title">Alert Categories</CardTitle>
-                    <CardDescription data-testid="categories-description">
+                    <CardTitle className="text-white" data-testid="categories-title">Alert Categories</CardTitle>
+                    <CardDescription className="text-slate-400" data-testid="categories-description">
                       Select which types of announcements to receive
                     </CardDescription>
                   </CardHeader>
                   <CardContent className="space-y-4">
                     {["Emergency", "Safety", "Informational", "Schedule", "Routine"].map((category) => (
                       <div key={category} className="flex items-center justify-between" data-testid={`category-${category.toLowerCase()}-toggle`}>
-                        <Label htmlFor={category}>{category}</Label>
+                        <Label htmlFor={category} className="text-slate-200">{category}</Label>
                         <Switch
                           id={category}
                           checked={preferences.categories.includes(category)}
@@ -424,11 +424,11 @@ const Dashboard = () => {
                 {/* Language */}
                 <Card className="glass-card">
                   <CardHeader>
-                    <CardTitle className="flex items-center gap-2" data-testid="language-title">
+                    <CardTitle className="flex items-center gap-2 text-white" data-testid="language-title">
                       <Languages className="w-5 h-5" />
                       Language Preference
                     </CardTitle>
-                    <CardDescription data-testid="language-description">
+                    <CardDescription className="text-slate-400" data-testid="language-description">
                       Choose your preferred language
                     </CardDescription>
                   </CardHeader>
@@ -436,7 +436,7 @@ const Dashboard = () => {
                     <select
                       value={preferences.language}
                       onChange={(e) => updatePreferences({ language: e.target.value })}
-                      className="w-full px-4 py-2 bg-gray-800 border border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      className="w-full px-4 py-2 bg-slate-800/50 border border-slate-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 text-slate-100"
                       data-testid="language-select"
                     >
                       <option value="en">English</option>
@@ -449,18 +449,18 @@ const Dashboard = () => {
                 {/* Accessibility */}
                 <Card className="glass-card">
                   <CardHeader>
-                    <CardTitle data-testid="accessibility-title">Accessibility</CardTitle>
-                    <CardDescription data-testid="accessibility-description">
+                    <CardTitle className="text-white" data-testid="accessibility-title">Accessibility</CardTitle>
+                    <CardDescription className="text-slate-400" data-testid="accessibility-description">
                       Customize display and feedback settings
                     </CardDescription>
                   </CardHeader>
                   <CardContent className="space-y-6">
                     <div>
-                      <Label className="mb-2 block">Font Size: {preferences.font_size}</Label>
+                      <Label className="mb-2 block text-slate-200">Font Size: {preferences.font_size}</Label>
                       <select
                         value={preferences.font_size}
                         onChange={(e) => updatePreferences({ font_size: e.target.value })}
-                        className="w-full px-4 py-2 bg-gray-800 border border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        className="w-full px-4 py-2 bg-slate-800/50 border border-slate-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 text-slate-100"
                         data-testid="font-size-select"
                       >
                         <option value="small">Small</option>
@@ -469,11 +469,11 @@ const Dashboard = () => {
                       </select>
                     </div>
                     <div>
-                      <Label className="mb-2 block">Vibration Strength: {preferences.vibration_strength}</Label>
+                      <Label className="mb-2 block text-slate-200">Vibration Strength: {preferences.vibration_strength}</Label>
                       <select
                         value={preferences.vibration_strength}
                         onChange={(e) => updatePreferences({ vibration_strength: e.target.value })}
-                        className="w-full px-4 py-2 bg-gray-800 border border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        className="w-full px-4 py-2 bg-slate-800/50 border border-slate-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 text-slate-100"
                         data-testid="vibration-strength-select"
                       >
                         <option value="light">Light</option>
