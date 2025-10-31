@@ -232,7 +232,7 @@ const Dashboard = () => {
             <div className="space-y-4">
               {announcements.length === 0 ? (
                 <Card className="glass-card">
-                  <CardContent className="pt-6 text-center text-gray-400">
+                  <CardContent className="pt-6 text-center text-slate-300">
                     <Radio className="w-16 h-16 mx-auto mb-4 opacity-50" />
                     <p data-testid="no-announcements">No announcements yet. Create one to get started!</p>
                   </CardContent>
@@ -247,10 +247,10 @@ const Dashboard = () => {
                             {getCategoryIcon(announcement.category)}
                           </span>
                           <div>
-                            <CardTitle className="text-xl" data-testid={`announcement-title-${announcement.id}`}>
+                            <CardTitle className="text-xl text-white" data-testid={`announcement-title-${announcement.id}`}>
                               {announcement.category}
                             </CardTitle>
-                            <CardDescription data-testid={`announcement-time-${announcement.id}`}>
+                            <CardDescription className="text-slate-400" data-testid={`announcement-time-${announcement.id}`}>
                               {new Date(announcement.timestamp).toLocaleString()}
                             </CardDescription>
                           </div>
@@ -261,17 +261,17 @@ const Dashboard = () => {
                       </div>
                     </CardHeader>
                     <CardContent>
-                      <p className="text-lg mb-4" data-testid={`announcement-text-${announcement.id}`}>{announcement.text}</p>
+                      <p className="text-lg mb-4 text-slate-100" data-testid={`announcement-text-${announcement.id}`}>{announcement.text}</p>
                       {announcement.translation && Object.keys(announcement.translation).length > 0 && (
-                        <div className="mt-4 pt-4 border-t border-gray-700">
-                          <p className="text-sm text-gray-400 mb-2 flex items-center gap-2">
+                        <div className="mt-4 pt-4 border-t border-slate-700">
+                          <p className="text-sm text-slate-400 mb-2 flex items-center gap-2">
                             <Languages className="w-4 h-4" />
                             Translations:
                           </p>
                           <div className="space-y-2">
                             {Object.entries(announcement.translation).map(([lang, text]) => (
-                              <div key={lang} className="text-sm" data-testid={`translation-${lang}-${announcement.id}`}>
-                                <span className="font-medium text-blue-400">{lang.toUpperCase()}:</span> {text}
+                              <div key={lang} className="text-sm text-slate-200" data-testid={`translation-${lang}-${announcement.id}`}>
+                                <span className="font-medium text-emerald-400">{lang.toUpperCase()}:</span> {text}
                               </div>
                             ))}
                           </div>
